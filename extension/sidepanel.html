@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Intent</title>
+<style>
+  :root { --ink:#101D34; --blue:#2458A6; --teal:#1C998C; --orange:#ED8C38; --muted:#506079; --line:#DCE5F0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 14px/1.5 "Segoe UI", Arial, sans-serif; color:var(--ink); background:#F6F9FD;
+         display:flex; flex-direction:column; height:100vh; }
+  header { background:var(--ink); color:#fff; padding:10px 14px; font-weight:600; }
+  header small { color:#9CC3F0; font-weight:400; display:block; }
+  #status { font-size:12px; color:var(--muted); padding:6px 14px; border-bottom:1px solid var(--line); background:#fff; }
+  #status b.allow { color:var(--teal); } #status b.warn { color:var(--orange); } #status b.block { color:#C62828; }
+  #chat { flex:1; overflow-y:auto; padding:12px 14px; }
+  .quote { border-left:3px solid var(--blue); background:#EAF3FD; padding:8px 10px; border-radius:6px; margin-bottom:10px; font-style:italic; }
+  .msg { margin:8px 0; padding:10px 12px; border-radius:10px; white-space:normal; }
+  .assistant { background:#fff; border:1px solid var(--line); }
+  .user { background:var(--blue); color:#fff; margin-left:40px; }
+  .msg ul { margin:4px 0 4px 18px; padding:0; }
+  .empty { color:var(--muted); text-align:center; margin-top:40px; }
+  form { display:flex; gap:6px; padding:10px; border-top:1px solid var(--line); background:#fff; }
+  input { flex:1; padding:9px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  button { background:var(--blue); color:#fff; border:0; border-radius:8px; padding:0 14px; font:inherit; cursor:pointer; }
+  button:disabled { opacity:.5; }
+</style>
+</head>
+<body>
+  <header>Intent <small>Explain + side chat · personal data masked before any AI sees it</small></header>
+  <div id="status">Highlight text on a page, right-click, then choose “Explain with Intent”.</div>
+  <div id="chat"><div class="empty">Nothing explained yet.</div></div>
+  <form id="f"><input id="q" placeholder="Ask a follow-up…" disabled><button id="send" disabled>Send</button></form>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

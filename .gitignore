@@ -1,0 +1,16 @@
+# secrets
+.env
+
+# local data: vector store, prompt library, evaluation output
+data/
+
+# demo run artefacts (temporary browser profiles, recordings, logs)
+demo/work/
+demo/demo_log.txt
+demo/demo_stdout.txt
+*.mp4
+
+# python
+__pycache__/
+*.pyc
+.pytest_cache/

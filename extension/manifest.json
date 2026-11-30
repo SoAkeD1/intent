@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Intent: Explain with Intent",
+  "version": "1.0.0",
+  "description": "Right-click highlighted text to get a safe explanation and a side chat from your local Intent app.",
+  "permissions": ["contextMenus", "sidePanel", "storage", "scripting", "activeTab"],
+  "host_permissions": ["http://127.0.0.1:8765/*"],
+  "background": { "service_worker": "background.js" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "Intent side chat" },
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
+}

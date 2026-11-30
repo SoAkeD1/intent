@@ -1,0 +1,121 @@
+# Intent configuration. Everything tunable lives here, not in code.
+
+llm:
+  # auto = Gemini when GEMINI_API_KEY is set, otherwise local Ollama.
+  provider: auto
+  gemini_model: gemini-2.5-flash
+  ollama_url: http://127.0.0.1:11434
+  # llama3.2:3b runs on any laptop. On a GPU laptop (e.g. RTX 5060, 8 GB) use
+  # qwen2.5:7b for much better prompts:  ollama pull qwen2.5:7b
+  ollama_model: llama3.2:3b
+  temperature: 0.3
+  timeout_seconds: 60
+  max_output_tokens: 900         # cap per local answer; prevents runaway generations
+
+hardware:
+  # auto = use the NVIDIA GPU for the firewall, NER and Whisper models when CUDA is available.
+  device: auto
+
+routing:
+  # Send to the local model instead of the cloud when any of these is true.
+  private_mode: false            # user switch: always stay local
+  local_if_unmasked_risk: true   # residual sensitive data after masking -> local
+
+privacy:
+  # Transformer NER for names/places/organisations (regex+checksum detectors always run).
+  # (Presidio's spaCy engine is blocked by Windows Smart App Control on this PC.)
+  ner_model: dslim/bert-base-NER
+  ner_labels: {PER: PERSON, LOC: LOCATION, ORG: ORGANIZATION}
+  ner_min_score: 0.60            # measured: 0.8 -> 56%, 0.6 -> 60%, 0.4 -> 62% recall on targeted labels; lower = more false masks
+  secret_min_entropy: 3.5        # Shannon bits/char for unknown-format secrets
+  secret_min_length: 20
+  # Your own company/product names and public names that are not private data.
+  allow_terms: [ACME, ACME POS, ACME Insights, ACME Connect, ONDC, Team ACME]
+
+firewall:
+  model: protectai/deberta-v3-base-prompt-injection-v2
+  warn_threshold: 0.50           # classifier probability that triggers "warn"
+  block_threshold: 0.90          # classifier probability that triggers "block"
+  heuristic_block_score: 2.0     # summed rule weights that trigger "block"
+  use_llm_judge: true            # 3rd layer, only for borderline cases
+
+clarify:
+  max_questions: 3
+
+scoring:
+  # Final score = weighted blend of the deterministic checklist and the LLM judge.
+  checklist_weight: 0.5
+  judge_weight: 0.5
+  checklist:                     # criterion -> points (sum = 100)
+    role: 15
+    task: 20
+    context: 20
+    constraints: 15
+    output_format: 15
+    clarity: 15
+
+knowledge:
+  folder: knowledge
+  store: data/chroma
+  collection: company_knowledge
+  chunk_chars: 900
+  overlap_chars: 150
+  top_k: 4
+  min_relevance: 0.25            # 1 - cosine distance
+
+library:
+  db: data/library.db
+
+voice:
+  whisper_model: openai/whisper-base   # whisper-tiny | -base | -small (bigger = better, slower)
+  sample_rate: 16000
+  max_seconds: 30
+
+hotkeys:
+  improve: ctrl+shift+space      # improve the selected text
+  voice: ctrl+shift+v            # speak a request
+  restore: ctrl+shift+r          # put real values back into a selected AI answer
+  explain: ctrl+shift+e          # explain the selected text in a side chat
+
+server:
+  # Local API used by the browser extension (right-click "Explain with Intent").
+  host: 127.0.0.1
+  port: 8765
+
+# Target AI style profiles. Guidance is taken from each vendor's public
+# prompting docs; the composer applies it with logic, not fixed templates.
+targets:
+  claude:
+    label: Claude
+    structure: xml_tags
+    guidance:
+      - Wrap distinct parts (context, task, constraints, output format) in descriptive XML tags.
+      - Be explicit and direct about the desired behaviour; explain why a constraint matters.
+      - Put long reference context before the task and the question at the end.
+  chatgpt:
+    label: ChatGPT
+    structure: markdown_sections
+    guidance:
+      - Use clear markdown headings for Role, Context, Task, Constraints and Output format.
+      - Put instructions at the start and separate them from context.
+      - State the exact output format and length.
+  gemini:
+    label: Gemini
+    structure: markdown_sections
+    guidance:
+      - Give a persona, the task, the context and the format as separate labelled parts.
+      - Be specific about length, tone and structure of the answer.
+      - Use examples when the format is unusual.
+  local:
+    label: Local model (Ollama)
+    structure: plain_numbered
+    guidance:
+      - Keep the prompt short and literal; small models follow simple numbered steps best.
+      - State the output format in one sentence at the end.
+  coding_agent:
+    label: Coding agent
+    structure: markdown_sections
+    guidance:
+      - State the goal, the files or area involved, and what done looks like.
+      - List constraints (language, libraries, style, tests to pass).
+      - Ask for a short plan before large changes.

@@ -1,0 +1,27 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Quarterly policy update (sample document)</title>
+<style>
+  body{font:17px/1.7 Georgia,serif;max-width:760px;margin:30px auto;color:#1f2a44;padding:0 20px}
+  h1{font-family:Segoe UI,Arial,sans-serif;font-size:26px} .meta{color:#6b7280;font-size:14px}
+</style></head>
+<body>
+<h1>Quarterly policy update: data handling and offers</h1>
+<p class="meta">Sample document for the Intent demo · ACME Retail Solutions (fictional)</p>
+<p>From this quarter, all customer data shared with external AI tools must be minimised and pseudonymised.
+Teams should replace direct identifiers such as names, PAN and phone numbers with reversible tokens before
+any text leaves the company network, and keep the token mapping on the employee's own device.</p>
+<p id="target">Under the Digital Personal Data Protection Act, 2023, a data fiduciary must take reasonable security
+safeguards to prevent a personal data breach, and failing to do so can attract a penalty of up to ₹250 crore.</p>
+<p>New retail clients continue to receive the first-order offer described in the sales handbook. Annual contracts
+include two months free on the analytics add-on. Demo calls are booked through the sales team calendar.</p>
+<script>
+  // Demo helper: "#select" highlights the target sentence, like a user dragging over it.
+  if (location.hash === "#select") {
+    window.addEventListener("load", () => {
+      const r = document.createRange();
+      r.selectNodeContents(document.getElementById("target"));
+      const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+    });
+  }
+</script>
+</body></html>
