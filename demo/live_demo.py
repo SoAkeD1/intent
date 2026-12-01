@@ -32,7 +32,8 @@ from intent_engine import voice  # noqa: E402
 from intent_engine.config import section  # noqa: E402
 
 WORK = ROOT / "demo" / "work"
-OUT = ROOT.parent / "Intent_live_demo.mp4"
+OUT = WORK / "explainer_raw.mp4"
+FINAL = ROOT.parent / "Intent_explainer_video.mp4"
 user32 = ctypes.windll.user32
 LOG = open(ROOT / "demo" / "demo_log.txt", "w", encoding="utf-8")
 
@@ -114,18 +115,34 @@ class Demo:
         self.cap.setWordWrap(True)
         self.cap.setFixedWidth(1150)
         self.steps = self.script()
+        self.narr = {}
+        self.timeline = []
+        self.narr_end = 0.0
+        self.t0 = 0.0
+        self.explainer = overlay.ExplainPanel()
         self.ffmpeg = None
         self.consoles = []
         self.notepads = []
 
     # -- helpers ---------------------------------------------------------------
     def caption(self, title, body=""):
+        self.wait_narration()
+        if title in self.narr:
+            wav, dur = self.narr[title]
+            self.timeline.append((time.time(), wav))
+            self.narr_end = time.time() + dur + 0.7
         self.cap.setText(f"<b style='color:#ED8C38'>{title}</b>" + (f"<br>{body}" if body else ""))
         self.cap.adjustSize()
         geo = QApplication.primaryScreen().availableGeometry()
         self.cap.move(geo.left() + (geo.width() - self.cap.width()) // 2, geo.top() + 8)
         self.cap.show()
         log(f"CAPTION {title}")
+
+    def wait_narration(self):
+        """Hold the next scene until the current voice-over line has finished."""
+        while time.time() < self.narr_end:
+            QApplication.processEvents()
+            time.sleep(0.05)
 
     def notepad(self, name: str, text: str = ""):
         """Open a clean Edge window with a chat-style text box (a stand-in for any app where
@@ -350,22 +367,86 @@ class Demo:
         P.private.setChecked(False)
         P.hide()
 
+        # 10. Explain with Intent in the browser (right-click) --------------------------------------
+        self.caption("10 · Explain with Intent (right-click in the browser)",
+                     "Highlight a sentence in a document, right-click, choose Explain with Intent: a side panel "
+                     "explains it and you can keep chatting.")
+        from intent_engine import explain as _ex
+        before = len(_ex._sessions)
+        doc = (ROOT / "demo" / "document.html").resolve().as_uri() + "#select"
+        # Fresh temporary profile every run: a force-closed profile can come back with the
+        # extension disabled and a "restore pages" prompt.
+        shutil.rmtree(WORK / "ext_profile", ignore_errors=True)
+        subprocess.Popen([EDGE, f"--user-data-dir={WORK / 'ext_profile'}", "--no-first-run",
+                          "--no-default-browser-check", "--disable-sync",
+                          f"--load-extension={(ROOT / 'extension').resolve()}", "--new-window", doc,
+                          "--window-size=1300,900", "--window-position=10,10"])
+        yield 5
+        hwe = 0
+        for _ in range(40):
+            hwe = find_window("Quarterly policy update")
+            if hwe:
+                break
+            time.sleep(0.25)
+        user32.MoveWindow(hwe, 10, 10, 1300, 900, True)
+        mouse_click(960, 315, hwnd=hwe)    # dismiss Edge's "developer mode extensions" notice if shown
+        yield 1
+        focus(hwe)
+        user32.keybd_event(0x74, 0, 0, 0); user32.keybd_event(0x74, 0, 2, 0)   # F5: re-highlight the sentence
+        yield 3
+        mouse_click(650, 398, right=True, hwnd=hwe)  # right-click the highlighted sentence
+        yield 2
+        mouse_click(752, 647)              # "Explain with Intent" (the menu is open; don't refocus)
+        log("browser: Explain with Intent clicked")
+        yield lambda: len(_ex._sessions) > before and len(list(_ex._sessions.values())[-1].turns) >= 2
+        yield 8
+        mouse_click(1075, 868, hwnd=hwe)   # follow-up box in the side panel
+        type_text("What is a data fiduciary, in one line?")
+        user32.keybd_event(0x0D, 0, 0, 0); user32.keybd_event(0x0D, 0, 2, 0)
+        yield lambda: len(list(_ex._sessions.values())[-1].turns) >= 4
+        yield 7
+        _shell("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+               "Where-Object { $_.CommandLine -like '*ext_profile*' } | "
+               "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+
+        # 11. Explain in any desktop app (Ctrl+Shift+E) -----------------------------------------------
+        self.caption("11 · Explain in any desktop app (Ctrl+Shift+E)",
+                     "Select text in any app and press Ctrl+Shift+E: the explain + chat panel docks to the side.")
+        E = self.explainer
+        hwnd5 = self.notepad("5_reading_notes",
+                             "Pseudonymisation replaces direct identifiers with reversible tokens, and the "
+                             "token mapping stays on the employee's own device.")
+        focus(hwnd5)
+        overlay._chord("ctrl", "a")
+        time.sleep(0.3)
+        log("hotkey handler: explain selection")
+        E.start()
+        yield lambda: E.session is not None and len(E.session.turns) >= 2
+        yield 8
+        E.input.setFocus()
+        for ch in "Why keep the mapping on the device?":
+            E.input.insert(ch); QApplication.processEvents(); time.sleep(0.03)
+        E._ask()
+        yield lambda: E.session is not None and len(E.session.turns) >= 4
+        yield 7
+        E.hide()
+
         # 10. Claude skill (MCP) ------------------------------------------------------------------
-        self.caption("10 · Intent as a Claude skill (MCP)",
+        self.caption("12 · Intent as a Claude skill (MCP)",
                      "A client talks to Intent's MCP server exactly the way Claude does: list tools, mask, scan, search, score.")
         self.console("Intent MCP skill", "demo/mcp_client_demo.py")
         yield 45
         self.close_consoles()
 
         # 11. Measured accuracy -------------------------------------------------------------------
-        self.caption("11 · Measured on public datasets",
-                     "deepset/prompt-injections (all 116 test prompts) and ai4privacy PII data: real numbers, computed now.")
-        self.console("Intent evaluation", "cli.py evaluate --n 116")
-        yield 150
+        self.caption("13 · Measured on public datasets",
+                     "deepset/prompt-injections and ai4privacy PII data (50-row samples): real numbers, computed now.")
+        self.console("Intent evaluation", "cli.py evaluate --n 50")
+        yield 70
         self.close_consoles()
 
         # 12. Tests ------------------------------------------------------------------------------
-        self.caption("12 · Unit tests", "Checksums are tested with generated numbers; masking round-trips; firewall rules.")
+        self.caption("14 · Unit tests", "Checksums are tested with generated numbers; masking round-trips; firewall rules.")
         self.console("Intent tests", "-m pytest -q tests")
         yield 12
         self.close_consoles()
@@ -384,6 +465,7 @@ class Demo:
             [ff, "-y", "-f", "gdigrab", "-framerate", "12", "-draw_mouse", "1", "-i", "desktop",
              "-c:v", "libx264", "-preset", "ultrafast", "-crf", "26", "-pix_fmt", "yuv420p", str(OUT)],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=open(WORK / "ffmpeg_log.txt", "w"))
+        self.t0 = time.time() + 0.4        # ffmpeg needs a moment before the first captured frame
         log("recording started")
         self._wait_until = None
         self._pred = None
@@ -422,6 +504,7 @@ class Demo:
             QTimer.singleShot(int(float(nxt) * 1000), self.tick)
 
     def finish(self):
+        self.wait_narration()
         self.close_consoles()
         if self.ffmpeg:
             try:
@@ -433,12 +516,52 @@ class Demo:
         _shell("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
                "Where-Object { $_.CommandLine -like '*edge_profile*' } | "
                "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
+        _shell("Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | "
+               "Where-Object { $_.CommandLine -like '*ext_profile*' } | "
+               "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }")
         _shell("(New-Object -ComObject Shell.Application).UndoMinimizeALL()")
         log(f"saved {OUT}")
         self.app.quit()
 
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+
+
+def mouse_click(x, y, right=False, hwnd=0):
+    """Click at screen (x, y). With hwnd, first make sure that window is in front, so a
+    window that popped up meanwhile (e.g. a chat app) never receives the click."""
+    if hwnd:
+        for _ in range(10):
+            focus(hwnd)
+            if user32.GetForegroundWindow() == hwnd:
+                break
+            time.sleep(0.3)
+        else:
+            log(f"WARNING could not bring window {hwnd} to the front; skipping click")
+            return
+    user32.SetCursorPos(x, y)
+    time.sleep(0.15)
+    down, up = (0x0008, 0x0010) if right else (0x0002, 0x0004)
+    user32.mouse_event(down, 0, 0, 0, 0); time.sleep(0.05); user32.mouse_event(up, 0, 0, 0, 0)
+
+
+def mix_voice(d):
+    """Lay each narration line onto the recording at the moment its caption appeared."""
+    if not d.timeline:
+        return
+    ff = shutil.which("ffmpeg")
+    args = [ff, "-y", "-i", str(OUT)]
+    chains, labels = [], []
+    for i, (t, wav) in enumerate(d.timeline, start=1):
+        args += ["-i", str(wav)]
+        ms = max(0, int((t - d.t0) * 1000))
+        chains.append(f"[{i}]adelay={ms}|{ms},aresample=48000[a{i}]")
+        labels.append(f"[a{i}]")
+    graph = ";".join(chains) + ";" + "".join(labels) + f"amix=inputs={len(labels)}:normalize=0[voice]"
+    args += ["-filter_complex", graph, "-map", "0:v", "-map", "[voice]", "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "160k", str(FINAL)]
+    subprocess.run(args, check=True, capture_output=True)
+    log(f"final video with voice-over: {FINAL}")
 
 
 def _shell(ps: str):
@@ -458,12 +581,18 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
     d = Demo(app)
+    from demo import narration
+    d.narr = narration.build(WORK / "narration", sys.executable)
+    from intent_engine import server
+    server.serve_in_background()
     # Warm the models before recording so the video isn't spent loading them.
     from intent_engine import firewall, pii
     pii.mask("warm up Rahul"); firewall.scan("warm up", use_judge=False)
     voice._model()
     d.start()
-    sys.exit(app.exec())
+    rc = app.exec()
+    mix_voice(d)
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
