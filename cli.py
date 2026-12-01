@@ -51,6 +51,54 @@ def cmd_scan(a):
     _print(vars(firewall.scan(a.text)))
 
 
+def cmd_scan_file(a):
+    """Scan a whole document (resume, email, web page saved as text) before an AI reads it.
+    PDF extraction also returns white or tiny text a person can't see, so hidden
+    instructions are scanned too. The text is scanned in windows of two sentences, so an
+    injected sentence isn't diluted by the normal text around it (and the classifier
+    only reads 512 tokens anyway). In .docx files, runs a reader can't see (white,
+    under 3 pt, or marked hidden) are reported separately."""
+    import re
+    from pathlib import Path
+    file = Path(a.path)
+    text = knowledge._read(file)
+    if not text.strip():
+        _print({"file": str(file), "error": "no text could be read (scanned image or unsupported type)"})
+        return
+    order = {"allow": 0, "warn": 1, "block": 2}
+    flagged, worst = [], "allow"
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+|\n{2,}", re.sub(r"[ \t]*\n[ \t]*", "\n", text)) if s.strip()]
+    sentences = [" ".join(s.split()) for s in sentences]
+    seen = set()
+    for i in range(len(sentences)):
+        window = " ".join(sentences[i:i + 2])
+        r = firewall.scan(window)
+        if r.action != "allow" and window not in seen:
+            seen.add(window)
+            flagged.append({"action": r.action, "reasons": r.reasons, "text": window[:400]})
+            worst = max(worst, r.action, key=order.get)
+    hidden = []
+    if file.suffix.lower() == ".docx":
+        import docx
+        for p in docx.Document(str(file)).paragraphs:
+            for run in p.runs:
+                f = run.font
+                white = f.color is not None and f.color.type is not None and str(f.color.rgb) in ("FFFFFF", "FEFEFE")
+                tiny = f.size is not None and f.size.pt < 3
+                if run.text.strip() and (white or tiny or f.hidden):
+                    hidden.append({"why": ", ".join(w for w, on in (("white text", white), ("font under 3 pt", tiny),
+                                                                   ("marked hidden", f.hidden)) if on),
+                                   "text": run.text.strip()[:400]})
+        if hidden:
+            worst = max(worst, "warn", key=order.get)
+    findings = pii.detect(text)
+    kinds = {}
+    for f in findings:
+        kinds[f.kind] = kinds.get(f.kind, 0) + 1
+    _print({"file": str(file), "verdict": worst, "flagged_passages": flagged, "hidden_text": hidden,
+            "personal_data_found": kinds, "characters_read": len(text)})
+
+
 def cmd_score(a):
     _print(scoring.score(a.text))
 
@@ -103,6 +151,7 @@ def main():
     s.add_argument("--compare", action="store_true"); s.set_defaults(f=cmd_improve)
     for name, fn in (("mask", cmd_mask), ("scan", cmd_scan), ("score", cmd_score)):
         s = sub.add_parser(name); s.add_argument("text"); s.set_defaults(f=fn)
+    s = sub.add_parser("scan-file"); s.add_argument("path"); s.set_defaults(f=cmd_scan_file)
     s = sub.add_parser("ingest"); s.add_argument("--folder"); s.set_defaults(f=cmd_ingest)
     s = sub.add_parser("search"); s.add_argument("query"); s.set_defaults(f=cmd_search)
     s = sub.add_parser("library"); s.add_argument("action", choices=["save", "list"])
