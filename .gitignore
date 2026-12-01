@@ -9,6 +9,7 @@ demo/work/
 demo/demo_log.txt
 demo/demo_stdout.txt
 *.mp4
+!media/*.mp4
 
 # python
 __pycache__/

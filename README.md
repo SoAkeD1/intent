@@ -4,6 +4,17 @@ Intent runs on your PC. Select rough text in any app (or speak), press a hotkey,
 
 Team Havoc · TCS Technology Day 2026
 
+## Demo
+Live screen recordings of every feature running on a laptop (6 min):
+- [With voice-over (Kokoro)](media/Intent_demo_with_voice.mp4)
+- [Without voice](media/Intent_demo_without_voice.mp4)
+- [Screenshots of each feature](media/screenshots/)
+
+| | |
+|---|---|
+| ![Masking](media/screenshots/07_data_leak_guard_masking.png) | ![Firewall](media/screenshots/10_injection_firewall_blocked.png) |
+| ![Explain in the browser](media/screenshots/12_explain_right_click_browser.png) | ![Explain side chat](media/screenshots/13_explain_desktop_side_chat.png) |
+
 ## Setup (Windows)
 ```powershell
 py -3.11 -m venv C:\Users\<you>\intent-venv

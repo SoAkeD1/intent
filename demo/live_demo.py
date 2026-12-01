@@ -178,7 +178,9 @@ class Demo:
 
     def console(self, title, cmd):
         bat = WORK / f"run_{len(self.consoles)}_{int(time.time())}.bat"
-        lines = ["@echo off", f"title {title}", "mode con: cols=110 lines=42", f'cd /d "{ROOT}"',
+        # The demo runs offline (models cached), but the evaluation must download datasets.
+        lines = ["@echo off", f"title {title}", "mode con: cols=110 lines=42", "set HF_HUB_OFFLINE=",
+                 f'cd /d "{ROOT}"',
                  f"echo ^> python {cmd}", f'"{sys.executable}" -X utf8 {cmd}']
         with open(bat, "w", encoding="utf-8", newline="\r\n") as fh:   # Windows line endings for cmd
             fh.write("\n".join(lines) + "\n")
