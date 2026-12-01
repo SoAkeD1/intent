@@ -5,9 +5,10 @@ Intent runs on your PC. Select rough text in any app (or speak), press a hotkey,
 Team Havoc · TCS Technology Day 2026
 
 ## Demo
-Live screen recordings of every feature running on a laptop (6 min):
-- [With voice-over (Kokoro)](media/Intent_demo_with_voice.mp4)
-- [Without voice](media/Intent_demo_without_voice.mp4)
+Live screen recordings of every feature running on a laptop:
+- [With voice-over (Kokoro), 6:05](media/Intent_demo_with_voice.mp4)
+- [Without voice, captions removed, 5:30](media/Intent_demo_without_voice.mp4)
+- [Titles, descriptions and chapter timestamps](media/VIDEO_DESCRIPTIONS.md)
 - [Screenshots of each feature](media/screenshots/)
 
 | | |
